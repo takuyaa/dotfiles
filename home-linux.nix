@@ -27,7 +27,7 @@
     keychain
     rclone
     # Mount a remote directory over SSH (FUSE). Used from WSL2 to view build
-    # artefacts on the dev pod, e.g. `sshfs homelab:path ~/mnt/x`; WSL1 has no FUSE.
+    # artefacts on the dev pod, e.g. `sshfs dev:path ~/mnt/x`; WSL1 has no FUSE.
     sshfs
     terraform
 
@@ -143,7 +143,7 @@
     # Eternal Terminal server: this dev box is a container with no systemd user
     # instance (PID 1 is sshd), so start etserver on login if not already running.
     # Listens on TCP 2022, reachable only over the Tailscale tailnet. After a pod
-    # restart, one plain `ssh homelab` bootstraps it; then `homelab` reconnects-survives.
+    # restart, one plain `ssh dev` bootstraps it; then `dev` reconnects-survives.
     # --pidfile/--logdir must point at a writable path: the default /var/run is
     # root-only, so --daemon would abort here.
     if command -v etserver &> /dev/null && ! pgrep -x etserver &> /dev/null; then
@@ -187,14 +187,15 @@
     fi
 
     # NOTE: tmux is intentionally NOT auto-started here. dev's tmux is launched
-    # only by the `homelab` command (its `tmux attach || new-session` -c), so a plain
-    # `ssh homelab` stays a raw shell with no tmux.
+    # only by the `dev` command (its `tmux attach || new-session` -c), so a plain
+    # `ssh dev` stays a raw shell with no tmux.
   '';
 
   # SSH host settings
   programs.ssh.settings = {
-    # `dev` is the old name, kept as an alias.
-    "homelab dev" = {
+    # `dev` is the name the `dev` command connects to; `homelab` is a former
+    # name, kept as an alias.
+    "dev homelab" = {
       HostName = "100.120.98.107";
       User = "takuya-a";
       IdentityFile = "~/.ssh/id_ed25519";

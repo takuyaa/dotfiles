@@ -96,8 +96,8 @@ in
     cloudflared
     curl
     # eternal-terminal: reconnectable remote shell (client `et` + `etserver`).
-    # etserver is auto-started on login on the homelab host (see home-linux.nix);
-    # connect from a client with the `homelab` command defined below.
+    # etserver is auto-started on login on the dev pod (see home-linux.nix);
+    # connect from a client with the `dev` command defined below.
     eternal-terminal
     grpcurl
     mtr
@@ -152,27 +152,25 @@ in
       exec ${pkgs.nodejs_22}/bin/npx --yes difit "$@"
     '')
 
-    # homelab: connect to the homelab over Eternal Terminal (reconnectable) and
-    # land in its tmux. Named after the destination, not the transport, so the
-    # command can stay the same if the mechanism changes. This is the ONLY thing
-    # that starts tmux on homelab — `ssh homelab` stays a raw shell. A real
-    # command (not a shell alias) so it also works non-interactively (terminal
-    # startup commands, scripts) and in any shell.
-    # - `et homelab` resolves HostName/User/IdentityFile via `ssh -G homelab`.
+    # dev: connect to the dev pod over Eternal Terminal (reconnectable) and land
+    # in its tmux. Named after the destination, not the transport, so the
+    # command can stay the same if the mechanism changes — and after the pod
+    # rather than the homelab it runs in, matching the `dev` ssh host, so
+    # `ssh dev` is the raw shell and `dev` is the tmux one. This is the ONLY
+    # thing that starts tmux on dev. A real command (not a shell alias) so it
+    # also works non-interactively (terminal startup commands, scripts) and in
+    # any shell.
+    # - `et dev` resolves HostName/User/IdentityFile via `ssh -G dev`.
     # - --telemetry=false: the et client defaults telemetry on.
     # - --terminal-path: et launches etterminal over a non-login ssh shell that
-    #   lacks ~/.nix-profile/bin on PATH, so point at its absolute path on homelab.
+    #   lacks ~/.nix-profile/bin on PATH, so point at its absolute path on dev.
     # - `attach || new-session`: attach to the most-recent existing session of any
     #   name, else create "main" (new-session -A only matches the exact name).
-    (writeShellScriptBin "homelab" ''
+    (writeShellScriptBin "dev" ''
       exec ${pkgs.eternal-terminal}/bin/et \
         --telemetry=false \
         --terminal-path /home/takuya-a/.nix-profile/bin/etterminal \
-        homelab -c 'tmux attach || tmux new-session -s main'
-    '')
-    # etdev: transitional old name for `homelab`; drop once the new name sticks.
-    (writeShellScriptBin "etdev" ''
-      exec homelab "$@"
+        dev -c 'tmux attach || tmux new-session -s main'
     '')
 
     # playwright-cli: Playwright CLI for coding agents
@@ -1090,7 +1088,7 @@ in
       set -g status-style "bg=default,fg=white"
       # このサーバがどのマシンで動いているかを status-left の先頭に色付きで出す。
       # %if はサーバが conf を読む時に一度だけ評価され、各サーバが自分の #h を見る。
-      # ローカル tmux の中から homelab しても、外側・内側の bar がそれぞれ正しく名乗る。
+      # ローカル tmux の中から dev しても、外側・内側の bar がそれぞれ正しく名乗る。
       # dev-0 はホスト名で判定する (StatefulSet の pod 名なので安定しており、
       # et / kubectl exec など経路に依らない)。mac / WSL のホスト名はこの repo に
       # 持たせず、「dev-0 でなく ssh でもない」をローカル扱いにする。
