@@ -578,6 +578,11 @@ in
       "for chapter Y").
     - When splitting changes into PRs, make one PR per item the user listed,
       not a single combined PR.
+    - Run `git push` and `git branch` as a standalone command: no `cd ... &&`
+      prefix, no `&&` chain, no pipe. Only these two are excluded from the
+      Bash sandbox, and the exclusion matches the whole command line, so a
+      chained or piped form stays sandboxed, where `.git/config` is read-only
+      and the upstream cannot be recorded (push still reaches the remote).
   '';
 
   # ~/.claude/settings.json は Nix ストアへのシンボリックリンクにせず、
