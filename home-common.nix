@@ -797,9 +797,19 @@ in
         # 触れないので丸ごと外に出す。git config は core.hooksPath などを
         # 書けるので外に出さない（.git/config が守られている本来の理由）。
         #
-        # ssh/scp（proxy 変数を無視する）、kubectl（port-forward/exec が
-        # localhost 分離と衝突）、ansible-playbook（ssh 経由）は今も
-        # `! <command>` で人が実行する。外に出すなら同じ書式でここに足す。
+        # ssh は外に出さず、サンドボックスの中から proxy 経由で通す
+        # （network.allowedDomains の homelab の項を参照）。素の `ssh host` は
+        # 中では動かない: proxy 変数を無視して直接つなごうとし（Linux は netns
+        # 分離で "Network is unreachable"）、/nix/store が nobody 所有に見える
+        # ので ~/.ssh/config も "Bad owner or permissions" で拒否される。
+        # サンドボックスが git 用に用意する $GIT_SSH_COMMAND（socat で proxy に
+        # CONNECT する ProxyCommand 付き）に `-F /dev/null` と IP・ユーザー・鍵を
+        # 明示して使う:
+        #   eval "$GIT_SSH_COMMAND -F /dev/null -i ~/.ssh/id_ed25519 takuya-a@100.120.98.107 hostname"
+        #
+        # scp、kubectl（port-forward/exec が localhost 分離と衝突）、
+        # ansible-playbook（ssh 経由）は今も `! <command>` で人が実行する。
+        # 外に出すなら同じ書式でここに足す。
         excludedCommands = [
           "git push *"
           "git branch *"
@@ -855,6 +865,16 @@ in
             "registry.npmjs.org"
             "pypi.org"
             "files.pythonhosted.org"
+            # homelab の各マシン。proxy は IP 宛ての CONNECT も同じリストで
+            # 判定する（プライベートアドレスも tailnet の 100.x も通る）。
+            # ssh の通し方は excludedCommands のコメントを参照。
+            "10.0.10.64"     # alpha (Proxmox ホスト)
+            "10.0.10.68"     # echo (k3s-agent-01)
+            "10.0.10.69"     # foxtrot (k3s-agent-02)
+            "10.0.10.128"    # k3s-server-01
+            "10.0.10.129"    # k3s-server-02
+            "10.0.10.130"    # k3s-server-03
+            "100.120.98.107" # dev pod (Tailscale)
           ];
         };
       };
