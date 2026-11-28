@@ -1112,12 +1112,15 @@ in
       # dev-0 はホスト名で判定する (StatefulSet の pod 名なので安定しており、
       # et / kubectl exec など経路に依らない)。mac / WSL のホスト名はこの repo に
       # 持たせず、「dev-0 でなく ssh でもない」をローカル扱いにする。
+      # fg は black でなく colour16 (#000000): Windows Terminal など bold を「明るい色」に
+      # 置き換える端末では ANSI の black (colour0) が bright black (灰) に化けるため。
+      # 256 色指定はこの置き換えの対象外なので、bold のまま真っ黒で出る。
       %if "#{==:#{host_short},dev-0}"
-        set -g @host_badge "#[bg=colour166,fg=black,bold] #h "   # dev-0: 橙
+        set -g @host_badge "#[bg=colour166,fg=colour16,bold] #h "   # dev-0: 橙
       %elif "#{!=:#{SSH_CONNECTION},}"
-        set -g @host_badge "#[bg=colour136,fg=black,bold] #h "   # その他の remote: 黄
+        set -g @host_badge "#[bg=colour136,fg=colour16,bold] #h "   # その他の remote: 黄
       %else
-        set -g @host_badge "#[bg=colour64,fg=black,bold] #h "    # ローカル (mac / WSL): 緑
+        set -g @host_badge "#[bg=colour64,fg=colour16,bold] #h "    # ローカル (mac / WSL): 緑
         set -g status-position bottom   # 入れ子時に dev-0 の上段 bar と重ねない
       %endif
       set -g status-left "#{E:@host_badge}#[default] #[fg=green][#S] "
