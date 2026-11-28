@@ -1101,6 +1101,8 @@ in
         set -g status-position bottom   # 入れ子時に dev-0 の上段 bar と重ねない
       %endif
       set -g status-left "#{E:@host_badge}#[default] #[fg=green][#S] "
+      # 既定の 10 桁だとバッジだけでほぼ埋まり、[#S] が途中で切れる。
+      set -g status-left-length 40
 
       # 先頭の #(continuum_save.sh) は continuum の自動保存フック。continuum は
       # タイマーではなくステータスバーの再描画で保存判定するので、これが
