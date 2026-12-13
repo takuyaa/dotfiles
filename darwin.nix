@@ -1,4 +1,4 @@
-{ self, system, username, userHome, uid, homebrew-core, homebrew-cask, homebrew-bundle }:
+{ self, system, username, userHome, uid, homebrew-core, homebrew-cask }:
 { pkgs, ... }:
 
 {
@@ -15,7 +15,6 @@
     taps = {
       "homebrew/homebrew-core" = homebrew-core;
       "homebrew/homebrew-cask" = homebrew-cask;
-      "homebrew/homebrew-bundle" = homebrew-bundle;
     };
   };
 

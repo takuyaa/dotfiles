@@ -28,11 +28,6 @@
       flake = false;
     };
 
-    homebrew-bundle = {
-      url = "github:homebrew/homebrew-bundle";
-      flake = false;
-    };
-
     # Agent Skills (open standard) source, pinned in flake.lock and updated via
     # `update`. flake=false: it is a plain source tree, not a flake. Selected
     # skill subdirs are symlinked into ~/.claude/skills/ by home-common.nix.
@@ -62,7 +57,6 @@
     nix-homebrew,
     homebrew-core,
     homebrew-cask,
-    homebrew-bundle,
     worktrunk,
     agent-skills,
     mattpocock-skills,
@@ -96,7 +90,7 @@
       nix-darwin.lib.darwinSystem {
         modules = [
           (import ./darwin.nix {
-            inherit self system username userHome uid homebrew-core homebrew-cask homebrew-bundle;
+            inherit self system username userHome uid homebrew-core homebrew-cask;
           })
 
           nix-homebrew.darwinModules.nix-homebrew
