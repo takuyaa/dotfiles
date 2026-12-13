@@ -904,6 +904,9 @@ in
             "registry.npmjs.org"
             "pypi.org"
             "files.pythonhosted.org"
+            # rustup: チャンネルのマニフェストとツールチェーン本体の配布元。
+            # 無いと `rustup toolchain install` が "tunnel error" で落ちる。
+            "static.rust-lang.org"
             # homelab の各マシン。proxy は IP 宛ての CONNECT も同じリストで
             # 判定する（プライベートアドレスも tailnet の 100.x も通る）。
             # ssh の通し方は excludedCommands のコメントを参照。
