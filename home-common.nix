@@ -804,6 +804,22 @@ in
         # 触れないので丸ごと外に出す。git config は core.hooksPath などを
         # 書けるので外に出さない（.git/config が守られている本来の理由）。
         #
+        # git clone / git init も同じ保護に当たる。cwd 配下では新しく作る
+        # サブディレクトリの .git/hooks と .git/config まで書き込み禁止で、
+        # init は hooks テンプレートのコピーで "Operation not permitted"、
+        # `--template=` を付けても "could not lock config file" になる。
+        # なので外に出す。外では接続先の制限も外れる（clone は allowedDomains
+        # 以外のホストにも届く）。
+        # - 外に出るのは宛先が相対パスのときだけ。絶対パス、`~`、`..` を含む
+        #   宛先は entry に一致しても中のまま（実機で確認）で、cwd の外
+        #   （ghq のルートなど）への clone は今も書き込み禁止で落ちる。
+        # - "git init *" は引数なしの `git init` にも一致する。
+        # - 外に出るのは clone / init だけ。cwd 配下に作ったリポジトリへの
+        #   その後の操作は中なので、.git/config を書く操作も `rm -rf` も
+        #   失敗する（.git/config と .git/hooks/* が消せずに残る）。
+        #   この保護は cwd 配下だけで、$TMPDIR や allowWrite で開けたパスには
+        #   掛からない。使い捨てのリポジトリは $TMPDIR 配下に作る。
+        #
         # ssh は外に出さず、サンドボックスの中から proxy 経由で通す
         # （network.allowedDomains の homelab の項を参照）。素の `ssh host` は
         # 中では動かない: proxy 変数を無視して直接つなごうとし（Linux は netns
@@ -820,6 +836,8 @@ in
         excludedCommands = [
           "git push *"
           "git branch *"
+          "git clone *"
+          "git init *"
         ];
         # macOS 専用。Go 製 CLI（gh, gcloud, terraform）の TLS 検証を proxy 下で
         # 通す。Linux では無視される。
