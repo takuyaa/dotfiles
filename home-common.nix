@@ -576,11 +576,25 @@ in
       "for chapter Y").
     - When splitting changes into PRs, make one PR per item the user listed,
       not a single combined PR.
-    - Run `git push` and `git branch` as a standalone command: no `cd ... &&`
-      prefix, no `&&` chain, no pipe. Only these two are excluded from the
-      Bash sandbox, and the exclusion matches the whole command line, so a
-      chained or piped form stays sandboxed, where `.git/config` is read-only
-      and the upstream cannot be recorded (push still reaches the remote).
+
+    ## Bash sandbox
+
+    Under the working directory, the sandbox denies writes to `.git/config`
+    and `.git/hooks/*` at any depth, including inside repositories you just
+    created. `$TMPDIR` and other writable paths are not affected.
+
+    - Only `git push`, `git branch`, `git clone`, and `git init` run outside
+      the sandbox, and only as a standalone command: no `cd ... &&` prefix,
+      no `&&` chain, no pipe. A chained or piped form stays sandboxed, where
+      push cannot record the upstream (it still reaches the remote).
+    - `git clone` and `git init` leave the sandbox only with a relative
+      destination (or none). An absolute, `~`, or `..` destination stays
+      sandboxed and fails, so cloning outside the working directory (e.g.
+      into the ghq root) needs the user to run `! git clone ...`.
+    - A repository created under the working directory cannot be removed
+      afterwards: `rm -rf` leaves `.git/config` and `.git/hooks/*` behind.
+      Put throwaway repositories under `$TMPDIR` instead; otherwise ask the
+      user to run `! rm -rf <dir>`.
   '';
 
   # ~/.claude/settings.json は Nix ストアへのシンボリックリンクにせず、
