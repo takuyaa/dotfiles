@@ -861,6 +861,15 @@ in
         # 開けないと uv は "Operation not permitted" で落ち、pnpm はグローバル
         # ストアを諦めてリポジトリ内に .pnpm-store を作ってしまう。
         filesystem = {
+          # サンドボックスは既定でクラウドや SSH の認証情報を隠す。そのうち
+          # terraform が GCS の state と Secret Manager を読むのに使う gcloud の
+          # ADC だけを見せる。ディレクトリ全体（~/.config/gcloud）は開けない:
+          # gcloud CLI 自身の認証情報（credentials.db）は隠したままにする。
+          # これでサンドボックス内のコマンドは ADC の持ち主の権限で GCP を
+          # 操作できる。
+          allowRead = [
+            "~/.config/gcloud/application_default_credentials.json"
+          ];
           allowWrite = [
             "~/.cache/uv"           # uv: wheel / パッケージキャッシュ
             "~/.local/share/uv"     # uv python install, uv tool install
@@ -900,6 +909,11 @@ in
             "github.com"
             "api.github.com"
             "*.githubusercontent.com"
+            # docker build が Docker Hub のイメージを引くときの認証トークン取得。
+            # トークンは docker CLI（サンドボックスの中）が取りに行く。レイヤー
+            # 本体は外で動く rootless daemon が直接引くので、ここに要るのは
+            # この 1 つだけ。
+            "auth.docker.io"
             "cache.nixos.org"
             "registry.npmjs.org"
             "pypi.org"
