@@ -35,13 +35,15 @@ Tools) on `rebuild` and runs it as a launchd agent. In Wispr Flow, set the
 microphone to the headset (not "Built-in mic").
 
 Log: `/tmp/button-flow.log` (`[START]` / `[MIC]` / `[ARMED]` / `[STOP]` /
-`[RESTORE]` / `[STANDBY]`).
+`[RESTORE]` / `[STANDBY]` / `[CANCEL]` / `[SKIP]`).
 
 To watch the button logic without calling Wispr Flow, stop the agent and run the
 binary by hand with `DRY=1`.
 
 ## Limits
 
+- Powering the headset off sends a last Play/Pause, so dictation starts for a
+  moment and is cancelled once the headset is gone (`[CANCEL]`).
 - The volume buttons stop dictation only after `[ARMED]`, about two seconds
   after the start.
 - At the maximum volume, volume + changes nothing and so cannot stop dictation;

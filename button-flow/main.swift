@@ -20,6 +20,7 @@ let settleSeconds = 2.0    // after the mic opens, the profile switch moves the 
 let giveUpSeconds = 10.0   // no mic within this time: dictation did not start
 let micLostSeconds = 2.0   // the mic looks closed for a moment during the profile switch
 let restoreSeconds = 1.5   // after a stop, keep putting the volume back for this long
+let headsetLostSeconds = 1.0  // the headset must be gone this long before dictation is cancelled
 let dryRun = ProcessInfo.processInfo.environment["DRY"] != nil
 
 /// `action` is `start-hands-free` or `stop-hands-free`.
@@ -50,6 +51,24 @@ func micRunning() -> Bool {
     var running = UInt32(0)
     var size = UInt32(MemoryLayout<UInt32>.size)
     return AudioObjectGetPropertyData(device, &address, 0, nil, &size, &running) == noErr && running != 0
+}
+
+func isBluetooth(_ device: AudioDeviceID?) -> Bool {
+    guard let device = device else { return false }
+    var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyTransportType,
+                                             mScope: kAudioObjectPropertyScopeGlobal,
+                                             mElement: kAudioObjectPropertyElementMain)
+    var transport = UInt32(0)
+    var size = UInt32(MemoryLayout<UInt32>.size)
+    guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &transport) == noErr else { return false }
+    return transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE
+}
+
+/// Whether sound goes to, or comes from, a Bluetooth device. When the headset
+/// powers off, macOS falls back to the built-in devices and this turns false.
+func headsetConnected() -> Bool {
+    isBluetooth(defaultDevice(kAudioHardwarePropertyDefaultOutputDevice))
+        || isBluetooth(defaultDevice(kAudioHardwarePropertyDefaultInputDevice))
 }
 
 // 'vmvc' is the value the system volume slider shows; devices without it fall
@@ -90,6 +109,7 @@ func show(_ volume: Float32) -> String { String(format: "%.2f", volume) }
 var dictatingSince: Double?   // nil = standby
 var micSince: Double?         // when the mic opened after the start
 var micLostSince: Double?     // when the mic began to look closed
+var headsetLostSince: Double? // when the headset began to look disconnected
 var baseline: Float32?        // the volume to compare against while dictating
 var restoreTo: Float32?       // the volume to keep after a stop
 var restoreUntil = 0.0
@@ -98,11 +118,17 @@ func toStandby() {
     dictatingSince = nil
     micSince = nil
     micLostSince = nil
+    headsetLostSince = nil
     baseline = nil
 }
 
 func buttonPressed() {
     if dictatingSince == nil {
+        // A keyboard's Play/Pause key lands here too; it is not the headset button.
+        guard headsetConnected() else {
+            log("[SKIP] Play/Pause with no Bluetooth headset")
+            return
+        }
         log("[START] Play/Pause button")
         dictatingSince = now()
         tellFlow("start-hands-free")
@@ -132,6 +158,21 @@ func keepRestoring() {
 func tick() {
     keepRestoring()
     guard let since = dictatingSince else { return }
+    // Powering the headset off sends a last Play/Pause, which starts dictation.
+    // That start cannot be told from a button press when it arrives, so it is
+    // undone here once the headset is gone.
+    if headsetConnected() {
+        headsetLostSince = nil
+    } else {
+        let lost = headsetLostSince ?? now()
+        headsetLostSince = lost
+        if now() - lost >= headsetLostSeconds {
+            log("[CANCEL] headset disconnected")
+            toStandby()
+            tellFlow("stop-hands-free")
+        }
+        return
+    }
     if micRunning() {
         if micSince == nil {
             micSince = now()
