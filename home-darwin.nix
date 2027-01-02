@@ -154,4 +154,61 @@
       run /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u \
         || true
     '';
+
+  # button-flow: Bluetooth headset buttons start/stop Wispr Flow dictation
+  # (see button-flow/README.md).
+  #
+  # Built during activation with the system swiftc (Xcode Command Line Tools),
+  # not in a derivation: it links AppKit/MediaPlayer/CoreAudio from the macOS SDK,
+  # which the system toolchain does with no setup. The price is an impure build,
+  # so it is kept from breaking a rebuild — a failure only warns, and the old
+  # binary (if any) stays in place.
+  #
+  # The `source` symlink records which store copy of the sources the binary was
+  # built from; a rebuild with unchanged sources skips the compile.
+  #
+  # Runs before setupLaunchAgents so that the binary exists when the agent is
+  # first loaded. On later changes the agent is already loaded and launchd does
+  # not notice a replaced binary, hence the kickstart.
+  home.activation.buildButtonFlow =
+    lib.hm.dag.entryBetween [ "setupLaunchAgents" ] [ "writeBoundary" ] ''
+      buttonFlowSrc=${./button-flow}
+      buttonFlowDir="$HOME/.local/share/button-flow"
+      buttonFlowApp="$buttonFlowDir/ButtonFlow.app"
+
+      buildButtonFlow() {
+        run /bin/mkdir -p "$buttonFlowApp/Contents/MacOS" \
+          && run /usr/bin/swiftc "$buttonFlowSrc/main.swift" \
+            -o "$buttonFlowApp/Contents/MacOS/button-flow" \
+          && run /usr/bin/install -m 644 "$buttonFlowSrc/Info.plist" \
+            "$buttonFlowApp/Contents/Info.plist" \
+          && run /usr/bin/codesign --force --sign - "$buttonFlowApp" \
+          && run /bin/ln -sfn "$buttonFlowSrc" "$buttonFlowDir/source"
+      }
+
+      if [ "$(/usr/bin/readlink "$buttonFlowDir/source" 2>/dev/null)" = "$buttonFlowSrc" ]; then
+        verboseEcho "button-flow: already built from $buttonFlowSrc"
+      elif ! /usr/bin/xcode-select -p >/dev/null 2>&1; then
+        warnEcho "button-flow: not built — Xcode Command Line Tools are missing (xcode-select --install)"
+      elif buildButtonFlow; then
+        run /bin/launchctl kickstart -k \
+          "gui/$UID/${config.launchd.agents.button-flow.config.Label}" 2>/dev/null \
+          || true
+      else
+        warnEcho "button-flow: build failed — the previous binary, if any, is still in use"
+      fi
+    '';
+
+  launchd.agents.button-flow = {
+    enable = true;
+    config = {
+      ProgramArguments = [
+        "${userHome}/.local/share/button-flow/ButtonFlow.app/Contents/MacOS/button-flow"
+      ];
+      RunAtLoad = true;
+      KeepAlive = true;
+      StandardOutPath = "/tmp/button-flow.log";
+      StandardErrorPath = "/tmp/button-flow.log";
+    };
+  };
 }
